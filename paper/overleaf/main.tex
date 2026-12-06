@@ -1,0 +1,302 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% Compile with pdfLaTeX + BibTeX (Overleaf default). Figures are in images/.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\graphicspath{{images/}}
+\newcommand{\degr}{\ensuremath{^{\circ}}}
+\begin{document}
+
+\title{SkyNav Sim: A Web-Based Avionics Navigation Simulator with Validated Radio, Inertial and Satellite Navigation Models for Aerospace Education}
+
+% ---- EDIT: replace the placeholders below with the real author names, departments, institution and e-mail addresses.
+\author{\IEEEauthorblockN{First Author}
+\IEEEauthorblockA{\textit{Department of Aerospace Engineering} \\
+\textit{Name of Institution}\\
+City, Country \\
+first.author@institution.edu}
+\and
+\IEEEauthorblockN{Second Author}
+\IEEEauthorblockA{\textit{Department of Aerospace Engineering} \\
+\textit{Name of Institution}\\
+City, Country \\
+second.author@institution.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+\emph{Goal:} Avionics courses teach radio, inertial and satellite navigation largely through block diagrams and static instrument pictures, so students rarely see how the equations behind a VOR needle, an ILS glide slope or an INS drift behave in flight. This paper presents SkyNav Sim, an open-source, browser-based navigation simulator that lets a student fly, observe and quantify these systems in one cockpit view.
+\emph{Dataset:} The simulator uses the public-domain OurAirports data set (48\,082 airports, 28\,708 runway ends and 13\,831 navigation aids worldwide) over an OpenStreetMap moving map, with training ILS installations placed from surveyed runway geometry at Bengaluru (VOBL).
+\emph{Method and results:} A 60\,Hz point-mass flight model is coupled with the International Standard Atmosphere, VOR/DVOR, DME, ADF, ILS and marker-beacon receivers, a mode-based autopilot, an automatic gate-to-gate journey function, and an INS/GPS complementary filter. Sixteen reference cases taken from ICAO standards and textbook geometry are reproduced to within their stated tolerances. A 4224\,NM automatic flight from Bengaluru to Paris lands 0.11\,m from the runway centreline at 145\,ft/min, and the engine runs 229 times faster than real time.
+\emph{Future enhancement:} The planned extensions are a classroom evaluation with students, terrain-aware GPWS, TCAS traffic, an FMS route editor and a six-degree-of-freedom flight model.
+\end{abstract}
+
+\begin{IEEEkeywords}
+avionics, flight simulation, radio navigation, VOR, ILS, inertial navigation, GPS, autopilot, International Standard Atmosphere, engineering education
+\end{IEEEkeywords}
+
+\section{Introduction}
+Navigation systems are a central part of every avionics syllabus: radio direction finding, VOR and Doppler VOR, distance measuring equipment (DME), the instrument landing system (ILS), inertial navigation (INS), satellite navigation (GNSS) and their integration \cite{kayton1997,collinson2011,moir2013}. In the classroom these topics are usually taught with signal-in-space diagrams and photographs of cockpit instruments \cite{spitzer2001}. Students learn \emph{that} a course deviation indicator (CDI) deflects, but not \emph{how much} it deflects for a given geometry, why a DME reads altitude when the aircraft passes overhead, or how quickly an unaided INS drifts.
+
+Full-scale flight simulators and open-source engines such as FlightGear \cite{flightgear} and JSBSim \cite{berndt2004} model flight dynamics in great detail. However, they are installed desktop programs whose navigation models are hard for a student to inspect, and they offer no built-in link between an instrument reading and the equation that produced it. Laboratory assignments therefore often ask students to build small, isolated animations of one aid at a time.
+
+This work makes the following contributions:
+\begin{itemize}
+\item a single browser-based cockpit (Fig.~\ref{fig:ui}) that combines a classic and a glass instrument set with VOR/DVOR, DME, ADF, ILS, markers, radio altimeter, INS and GPS on a worldwide moving map;
+\item a documented, reproducible set of navigation, atmosphere and guidance models (Section~\ref{sec:models}), each verified against reference values (Section~\ref{sec:results});
+\item an automatic journey function that flies any two runways of the OurAirports data set from take-off to stop, together with a graded test mode that records, scores and replays flights;
+\item an open-source full-stack implementation and test suite \cite{skynavRepo}.
+\end{itemize}
+
+\section{Related Work}
+Flight simulation for training is described comprehensively by Allerton \cite{allerton2009}, and aircraft modelling and control by Stevens \emph{et al.} \cite{stevens2016} and Beard and McLain \cite{beard2012}. Navigation-system theory follows Kayton and Fried \cite{kayton1997}. Inertial navigation and GNSS integration follow Groves \cite{groves2013}, Titterton and Weston \cite{titterton2004} and Kaplan and Hegarty \cite{kaplan2017}, and filtering builds on Kalman \cite{kalman1960}. The signal-in-space requirements for the radio aids are defined in ICAO Annex~10 \cite{icaoAnnex10}, and the atmosphere in ICAO Doc~7488 \cite{icao7488}. Pilot-facing interpretations of the instruments are given in the FAA handbooks \cite{faaIFH,faaPHAK}.
+
+General-purpose simulators \cite{flightgear,berndt2004} emphasise dynamics fidelity. SkyNav Sim instead emphasises \emph{transparency}: every navigation output is computed by a small, unit-tested function whose equation is stated in this paper. Each panel in the user interface can be triple-tapped to show an explanation of the instrument and its underlying principle.
+
+\section{System Architecture}
+SkyNav Sim is a single full-stack web application (Fig.~\ref{fig:arch}). The client is written in Vue~3 within the Nuxt framework \cite{nuxt} and runs the simulation loop in the browser at a fixed 60\,Hz step. The server is the Nuxt Nitro runtime. It exposes a REST API for authentication, airport and navigation-aid search, area (bounding-box) queries, scenarios, flight recording and scoring, and stores its data in PostgreSQL \cite{postgresql} through the Prisma ORM \cite{prisma}. The map uses Leaflet \cite{leaflet} with OpenStreetMap tiles \cite{osm}.
+
+The simulation never waits for the server. The server only supplies static data (stations and runways near the aircraft) and stores the results. The engine is a pure function
+\begin{equation}
+W_{k+1} = f\!\left(W_k, \mathbf{u}_k, \Delta t\right), \qquad \Delta t = \tfrac{1}{60}\,\mathrm{s},
+\end{equation}
+where the world state $W$ holds the aircraft state, the radios, the stations, the autopilot state, the INS/GPS state and the scenario objective, and $\mathbf{u}$ contains the pilot or autopilot controls. Within one step, $f$ executes, in order: journey or mode autopilot $\rightarrow$ flight model $\rightarrow$ receivers (VOR, DME, ADF, ILS, markers, radio altimeter) $\rightarrow$ INS/GPS $\rightarrow$ objective and touchdown evaluation. Because $f$ has no side effects, every model can be unit-tested in isolation and the same code generates the figures in this paper.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig01_architecture.pdf}
+\caption{System architecture. The simulation, receivers, guidance and displays run in the browser at 60\,Hz; the Nuxt server and PostgreSQL provide worldwide navigation data, accounts and flight records.}
+\label{fig:arch}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{fig02_cockpit_ui.png}
+\caption{Cockpit view during an automatic journey from Bengaluru (VOBL) to Chennai (VOMM): journey phase bar, OSM moving map with layer legend, HSI, CDI, RMI, ADF, marker lights and radio altimeter, MCP autopilot, NAV/ADF radios, ISA air-data panel, INS/GPS panel and flight controls.}
+\label{fig:ui}
+\end{figure*}
+
+\section{Mathematical Models}\label{sec:models}
+
+\subsection{Reference Frame}
+Positions are stored as latitude/longitude $(\varphi,\lambda)$ and simulated in a local east--north frame in nautical miles about an origin $(\varphi_0,\lambda_0)$:
+\begin{equation}
+x = 60(\lambda-\lambda_0)\cos\varphi_0, \qquad y = 60(\varphi-\varphi_0).
+\end{equation}
+The bearing from point $A$ to point $B$ is $\beta=\operatorname{atan2}(x_B-x_A,\,y_B-y_A)$. To keep the flat-earth error negligible on long flights, the frame is re-centred on the aircraft whenever $\sqrt{x^2+y^2}>40$\,NM. All objects keep their latitude and longitude during this re-centring, which makes worldwide flight possible.
+
+\subsection{Flight Model}
+A point-mass model is used. Roll and pitch rates are proportional to the stick inputs $\delta_a,\delta_e\in[-1,1]$:
+\begin{align}
+\dot\phi &= 15\,\delta_a\ \degr/\mathrm{s}, & |\phi|&\le35\degr,\\
+\dot\theta &= 5\,\delta_e\ \degr/\mathrm{s}, & -15\degr\le\theta&\le20\degr.
+\end{align}
+The indicated airspeed $V_I$ approaches the throttle-commanded speed $V_{\max}\delta_t$ at a bounded rate. Turn rate, vertical speed and the ground velocity use the true airspeed $V_T$ from the atmosphere model (Section~\ref{sec:isa}):
+\begin{align}
+\dot\psi &= \frac{g\tan\phi}{V_T} + 3\,\delta_r\ \degr/\mathrm{s}, \qquad \dot h = V_T\sin\theta, \label{eq:turn}\\
+\mathbf{v}_g &= V_T\begin{bmatrix}\sin\psi\\ \cos\psi\end{bmatrix} + V_w\begin{bmatrix}\sin(\psi_w+180\degr)\\ \cos(\psi_w+180\degr)\end{bmatrix},
+\end{align}
+where $\delta_r$ is the rudder input and $(\psi_w,V_w)$ the wind direction and speed. Below $0.9V_S$ the speed is held at that limit and the nose is lowered, so a powerless aircraft glides instead of stopping. Here the stall speed is $V_S=V_{S0}(1-0.3\,\delta_f/30\degr)$ for flap deflection $\delta_f$. Fuel is consumed at $100/(3600E)\,\delta_t$\,\%/s for an endurance $E$ of 14\,h (jet profile) or 6\,h (trainer profile). Fig.~\ref{fig:turn} shows the turn rate of \eqref{eq:turn}; the standard rate of $3\degr$/s needs about $15\degr$ of bank at 100\,kt.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig07_turn_rate.pdf}
+\caption{Coordinated turn rate versus bank angle at 3900\,ft for four indicated airspeeds.}
+\label{fig:turn}
+\end{figure}
+
+\subsection{International Standard Atmosphere}\label{sec:isa}
+Following ICAO Doc 7488 \cite{icao7488}, with $T_0=288.15$\,K, $p_0=101325$\,Pa, lapse rate $L=0.0065$\,K/m and $R=287.05287$\,J/(kg\,K):
+\begin{equation}
+T = T_0 - Lh,\qquad p = p_0\left(\frac{T}{T_0}\right)^{g/(RL)}\quad (h\le 11\,\mathrm{km}),
+\end{equation}
+\begin{equation}
+p = p_{11}\exp\!\left[-\frac{g(h-11000)}{R\,T_{11}}\right]\quad (h>11\,\mathrm{km}),\qquad \rho=\frac{p}{RT}.
+\end{equation}
+A non-standard day is modelled by scaling the pressure by $\mathrm{QNH}/1013.25$ and adding a deviation $\Delta T$ to the ISA temperature at the pressure altitude. The calibrated airspeed $V_C$ is converted to the true airspeed through the compressible impact pressure $q_c$:
+\begin{align}
+q_c &= p_0\!\left[\left(1+0.2\,(V_C/a_0)^2\right)^{3.5}-1\right],\\
+M &= \sqrt{5\left[\left(q_c/p+1\right)^{2/7}-1\right]},\qquad V_T = M\sqrt{\gamma R T},
+\end{align}
+where $a_0$ is the sea-level speed of sound and $\gamma=1.4$. The altimeter shows the pressure altitude of $p\cdot1013.25/K$ for the Kollsman setting $K$. The density altitude follows from $\sigma=\rho/\rho_0$ as $h_D=(T_0/L)\left(1-\sigma^{1/(g/(RL)-1)}\right)$. Fig.~\ref{fig:isa} shows that 250\,kt CAS corresponds to 394\,kt TAS and Mach~0.668 at FL300.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig03_isa.pdf}
+\caption{ISA model: (a) temperature; (b) pressure and density ratios; (c) true airspeed for two calibrated airspeeds, including a hot (ISA$+15$) day.}
+\label{fig:isa}
+\end{figure*}
+
+\subsection{VOR, DVOR, DME and ADF}
+The VOR radial is the bearing $\theta$ from the station to the aircraft. Site error is modelled as a second-harmonic term with amplitude $A=1.5\degr$ for a conventional VOR (CVOR) and $0.3\degr$ for a Doppler VOR (DVOR), reflecting the DVOR's lower sensitivity to reflections \cite{kayton1997,icaoAnnex10}:
+\begin{equation}
+r = \theta + A\sin 2\theta .
+\end{equation}
+For an omni-bearing selector setting OBS, let $d=\operatorname{wrap}_{180}(\mathrm{OBS}-r)$. Then
+\begin{equation}
+\epsilon_{\mathrm{VOR}}=\begin{cases} d, & |d|<90\degr \ (\text{FROM})\\ -\operatorname{wrap}_{180}(d-180\degr), & \text{otherwise (TO)}\end{cases}
+\end{equation}
+and the flag reads OFF within $3\degr$ of abeam. The CDI shows $\epsilon/10\degr$, clipped to $\pm1$, with positive values meaning the course lies to the right (Fig.~\ref{fig:vor}). The DME gives the slant range
+\begin{equation}
+\rho = \sqrt{d^2 + \left(\frac{h-h_f}{6076.12}\right)^2}\ \mathrm{NM},
+\end{equation}
+where $h_f$ is the field elevation. A station is received only within its rated range and the radio horizon $d_{\mathrm{LOS}}=1.23\sqrt{h_{\mathrm{AGL}}}$\,NM ($h_{\mathrm{AGL}}$ in feet). The ADF shows the relative bearing $\operatorname{wrap}_{360}(\beta_{\mathrm{NDB}}-\psi)$. Where the worldwide data set reuses a frequency, the nearest station on that frequency is received.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig04_vor.pdf}
+\caption{VOR model: (a) CDI deviation for OBS\,=\,090\degr\ over all radials, with the TO/FROM regions and the OFF band at abeam; (b) modelled site error of a conventional and a Doppler VOR.}
+\label{fig:vor}
+\end{figure*}
+
+\subsection{Instrument Landing System and Markers}
+For a localiser at $\mathbf{p}_L$ serving a runway of heading $\psi_R$, and a glide-slope antenna at horizontal distance $D$ from the aircraft:
+\begin{align}
+\epsilon_{\mathrm{LOC}} &= \operatorname{wrap}_{180}\!\left(\beta(\mathbf{p}_L,\mathbf{p}) - (\psi_R+180\degr)\right),\\
+\eta_{\mathrm{GS}} &= 3\degr - \arctan\frac{h-h_f}{D},
+\end{align}
+with full-scale deflections of $2.5\degr$ and $0.7\degr$ respectively. A positive value means "fly right" or "fly up". The localiser is valid within $\pm35\degr$ of the course \cite{icaoAnnex10}. A marker beacon is heard when the horizontal distance is no more than $\max(0.05,\,0.7\,h_{\mathrm{AGL}})$\,NM, which approximates its vertical cone. The radio altimeter reads $h-h_f$ below 2500\,ft and announces 1000, 500, 100 and 50\,ft. Fig.~\ref{fig:ils} shows how the same lateral offset gives a larger angular deviation closer to the localiser, which is why the ILS becomes more sensitive near the runway.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig06_ils.pdf}
+\caption{ILS deviations: (a) localiser deviation versus lateral offset at three distances; (b) glide-slope deviation versus height at three distances; dash-dot lines mark full-scale deflection.}
+\label{fig:ils}
+\end{figure*}
+
+\subsection{Mode-Based Autopilot}
+The autopilot closes two inner loops on bank and pitch:
+\begin{equation}
+\delta_a = \operatorname{sat}\!\left(\frac{\phi_c-\phi}{10}\right),\qquad \delta_e = \operatorname{sat}\!\left(\frac{\theta_c-\theta}{5}\right),
+\end{equation}
+where $\operatorname{sat}$ limits the value to $[-1,1]$, the commanded bank is $\phi_c=\operatorname{sat}_{25\degr}\!\left(2\,\operatorname{wrap}_{180}(\psi_c-\psi)\right)$ and the commanded pitch is $\theta_c=\arcsin(\dot h_c/V_T)$. The lateral modes set the commanded heading $\psi_c$: HDG uses the selected heading, NAV uses $\mathrm{OBS}+\operatorname{sat}_{30\degr}(4\epsilon_{\mathrm{VOR}})$, and APP uses $\psi_R+\operatorname{sat}_{30\degr}(12\epsilon_{\mathrm{LOC}})$. NAV and APP arm first and capture when the needle comes within 90\,\% of full scale. The vertical modes set $\dot h_c$: ALT uses $\operatorname{sat}(4(h_c-h))$\,ft/min; V/S holds a selected rate and levels off at the selected altitude; G/S uses
+\begin{equation}
+\dot h_c = -V_g\tan3\degr + 400\,\eta_{\mathrm{GS}}\ \ \mathrm{ft/min}.
+\end{equation}
+The autothrottle holds $V_c$ with $\delta_t=V_c/V_{\max}$. Fig.~\ref{fig:ap} shows the closed-loop responses.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig08_autopilot.pdf}
+\caption{Closed-loop autopilot responses (trainer profile, 120\,kt): (a) HDG change of 90\degr; (b) ALT change of +1000\,ft; (c) localiser capture from a 30\degr\ intercept starting 1.85\,km off the centreline; (d) glide-slope capture from below and tracking.}
+\label{fig:ap}
+\end{figure*}
+
+\subsection{Automatic Journey Guidance}
+The journey function flies between two runways selected from the data set through the phases take-off roll, rotate, climb, cruise, descent, approach, final, flare, rollout and arrived, each entered on a simple condition (e.g., rotate at $V_R+5$\,kt, flare below 40\,ft, stop below 3\,kt). With the destination threshold $\mathbf{t}$ and runway unit vector $\mathbf{u}$, the aircraft flies direct to an intermediate fix $\mathbf{p}_{IF}=\mathbf{t}-n_{IF}\mathbf{u}$ ($n_{IF}=15$\,NM for the jet profile). It then captures the extended centreline using the course law
+\begin{equation}
+\psi_c = \psi_R - \operatorname{sat}_{\psi_{\max}}\!\left(k\,e_{xt}\right),
+\end{equation}
+where $e_{xt}$ is the cross-track error in NM ($k=25\degr$/NM on the approach and $40\degr$/NM on final). It follows the glide path $h_{GP}=h_f+50+D\cdot6076.12\tan3\degr$ with $\dot h_c=-V_g\tan3\degr+3(h_{GP}-h)$, flares to $-150$\,ft/min below 40\,ft, and decelerates to a stop. The top of descent is reached when the distance to the intermediate fix falls below $(h-h_{IF})V_g/(60\,\dot h_{\mathrm{des}})+5$\,NM.
+
+\subsection{INS, GPS and Their Blending}
+The INS is modelled through its error state. With accelerometer bias $\mathbf{b}$ and white noise $\sigma\mathbf{n}$,
+\begin{equation}
+\ddot{\mathbf{e}} = \mathbf{b} + \sigma\mathbf{n}\quad\Rightarrow\quad \|\mathbf{e}(t)\|\approx \tfrac{1}{2}\|\mathbf{b}\|t^2,
+\end{equation}
+so a bias of 0.01\,m/s$^2$ produces a 50\,m error after 100\,s \cite{titterton2004,groves2013}. GPS fixes arrive at 1\,Hz with $\sigma_{\mathrm{GPS}}=5$\,m and can be switched off to simulate an outage. A complementary filter, the constant-gain limit of a Kalman filter \cite{kalman1960}, estimates the INS error from each measurement $\mathbf{z}_k=\mathbf{e}_{\mathrm{INS},k}-\mathbf{e}_{\mathrm{GPS},k}$:
+\begin{equation}
+\hat{\mathbf{e}}_{k+1}=\hat{\mathbf{e}}_k + K(\mathbf{z}_k-\hat{\mathbf{e}}_k),\qquad K=0.3 .
+\end{equation}
+The blended position is the INS position corrected by $\hat{\mathbf{e}}$. During an outage $\hat{\mathbf{e}}$ is frozen, so the blended position drifts with the INS until GPS returns (Fig.~\ref{fig:ins}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig10_ins_gps.pdf}
+\caption{Position error of the unaided INS and of the INS/GPS blend over 10\,min, with a GPS outage from 300 to 420\,s.}
+\label{fig:ins}
+\end{figure}
+
+\subsection{Touchdown Judgement and Scoring}
+At touchdown the along-track and lateral offsets $(x,y)$ from the threshold are computed. A landing counts as successful if $|y|\le w/2$, $0\le x\le L$, $|\dot h|\le900$\,ft/min, $|\phi|\le10\degr$ and the gear is down, where $w$ and $L$ are the runway width and length. Test-mode landings are scored out of 100:
+\begin{multline}
+S = 40\max\!\left(0,1-\frac{|y|}{80}\right) + 30f(|\dot h|)\\
++ 30\left(1-\min(1,\overline{|\epsilon_{\mathrm{LOC}}|})\right),
+\end{multline}
+where $f$ is 1 up to 300\,ft/min and falls linearly to 0 at 900\,ft/min, and $\overline{|\epsilon_{\mathrm{LOC}}|}$ is the mean localiser deflection (as a fraction of full scale) over the last 4\,NM, computed from the flight recorder (Fig.~\ref{fig:score}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig11_landing_score.pdf}
+\caption{Landing score as a function of centreline offset and sink rate at touchdown.}
+\label{fig:score}
+\end{figure}
+
+\section{Implementation and Data}
+The code base comprises about 4800 lines of TypeScript and Vue. All models live in side-effect-free modules that the browser engine, the unit tests and the figure scripts share. The OurAirports data set \cite{ourairports} is imported at start-up into 48\,082 airports (large, medium and small), 28\,708 runway ends with headings derived from the threshold coordinates, and 13\,831 VOR, DME and NDB stations. VOR-DME and VORTAC sites are split into paired VOR and DME records. Because the public data has no ILS information, training ILS installations for VOBL runways 09L/09R are placed from the runway geometry: the localiser 300\,m beyond the far threshold, the glide slope 300\,m past the threshold and 150\,m to the side, and markers at 4.5, 0.6 and 0.15\,NM. These installations are for teaching only.
+
+The client loads only the stations within 250\,NM and the airports within 120\,NM of the frame origin, and the map requests the visible bounding box, so the browser never downloads the whole world. The application ships as two Docker containers (application and database). On first start the application migrates the database and seeds it automatically. Test mode stores 5\,Hz flight samples, which the replay page plots as the track and as altitude, localiser and glide-slope traces.
+
+\section{Validation and Results}\label{sec:results}
+
+\subsection{Model Verification}
+Table~\ref{tab:val} compares simulator outputs with reference values taken from ICAO Doc 7488 \cite{icao7488}, closed-form geometry and the specification of each model. All sixteen cases agree within their tolerances; the atmosphere and airspeed conversions agree with the tabulated ISA to better than 0.1\,Pa and 0.001\,kt.
+
+\begin{table}[t]
+\caption{Reference Cases Reproduced by the Simulator}
+\label{tab:val}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+ID & Quantity & Reference & Simulator \\
+\midrule
+IS1 & ISA density, MSL (kg/m$^3$) & 1.225 & 1.2250 \\
+IS3 & ISA pressure, 10\,000\,ft (Pa) & 69681.6 & 69681.64 \\
+IS4 & ISA temperature, 36\,089\,ft (K) & 216.65 & 216.65 \\
+AS2 & TAS, 120\,kt CAS at 10\,000\,ft (kt) & 139.384 & 139.384 \\
+AS3 & Mach, 250\,kt CAS at FL300 & 0.6681 & 0.6681 \\
+AL1 & Ind.\ alt., QNH 1003, STD set (ft) & 3275.3 & 3275.29 \\
+V3a/b & CVOR / DVOR site error at 45\degr & 1.5 / 0.3 & 1.5 / 0.3 \\
+C3 & CDI dev., radial 280, OBS 090 (\degr) & 10 & 10.00 \\
+D1 & DME slant, 3\,NM / 4\,NM (NM) & 5 & 5.000 \\
+R1 & Radio horizon, 10\,000\,ft AGL (NM) & 123 & 123.0 \\
+I1 & LOC dev., 10\,NM, 0.175\,NM left (\degr) & 1.000 & 1.000 \\
+S2 & GS dev., 3\,NM, 1500\,ft AGL (\degr) & $-1.704$ & $-1.704$ \\
+F2 & Turn rate, 100\,kt, 15\degr\ bank (\degr/s) & 2.763 & 2.763 \\
+S1 & Landing score (20\,m, 600\,fpm, 0.2) & 69 & 69 \\
+JY3 & VOBL--LFPG touchdown offset (m) & $\le$30 & 0.11 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Autopilot Performance}
+In HDG mode a 90\degr\ heading change completes in about 30\,s at the 25\degr\ bank limit without overshoot (Fig.~\ref{fig:ap}a). In ALT mode a 1000\,ft climb is captured at a 1500\,ft/min limit and settles within 50\,ft in about 60\,s (Fig.~\ref{fig:ap}b). In APP mode the localiser is captured from a 30\degr\ intercept starting 1.85\,km off the centreline and is tracked to $<0.25\degr$ within 240\,s (Fig.~\ref{fig:ap}c). The glide slope is captured from below and held within $0.04\degr$ down to 1\,NM (Fig.~\ref{fig:ap}d). A VOR radial (NAV mode) and an autothrottle speed are likewise captured within 1.5\degr\ and 1\,kt.
+
+\subsection{Long-Range Automatic Journey}
+Fig.~\ref{fig:journey} shows an automatic flight with the jet profile from VOBL runway 09L (Bengaluru) to LFPG runway 08L (Paris Charles de Gaulle), using the real threshold coordinates. The great-circle distance is 4224\,NM. The aircraft climbs to FL350 (280\,kt IAS, about 473\,kt TAS, Mach 0.82 in ISA) and lands after 9.60\,h of simulated time with 46\,\% fuel remaining. On final approach it intercepts the centreline from the intermediate fix and tracks the 3\degr\ path. It touches down 862\,m beyond the threshold, 0.11\,m from the centreline, at 145\,ft/min. Throughout the flight the local frame was re-centred about every 40\,NM, more than one hundred times.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig09_journey.pdf}
+\caption{Automatic journey from Bengaluru (VOBL 09L) to Paris (LFPG 08L): (a) ground track; (b) altitude, true and indicated airspeed; (c) vertical and (d) lateral profiles of the final approach.}
+\label{fig:journey}
+\end{figure*}
+
+\subsection{Inertial Drift and Integration}
+With the default sensor errors (bias of $(4,-3)\times10^{-3}$\,m/s$^2$, $\sigma=2\times10^{-3}$\,m/s$^2$), the unaided INS drifts by 225\,m after 5\,min and 901\,m after 10\,min. GPS-aided blending keeps the error at a few metres (8.3\,m at 300\,s and 2.6\,m at 600\,s). During a 2\,min GPS outage the blended error grows to 224\,m and falls again within seconds once GPS returns (Fig.~\ref{fig:ins}). This reproduces the textbook behaviour \cite{groves2013} in a form students can watch on the moving map.
+
+\subsection{Software Quality and Performance}
+The models are covered by 149 unit tests, which include the reference cases of Table~\ref{tab:val} and closed-loop autopilot and journey tests. There are also 9 database integration tests, a 16-step API smoke test and an 18-check browser test suite that drives the real user interface in headless Chrome. With 1500 stations loaded, one engine step takes 72.8\,$\mu$s (13\,700 steps/s) on a laptop CPU, which is 229 times faster than the 60\,Hz real-time requirement. This margin allows time acceleration of up to 64$\times$ for long journeys.
+
+\section{Discussion and Limitations}
+SkyNav Sim deliberately trades flight-dynamics fidelity for transparency. The point-mass model has no aerodynamic coefficients, moments or engine model, and the receivers model the geometry of each aid rather than its RF signal (no multipath, scalloping or interference). Terrain is flat at the nearest airport's elevation. The ILS installations at VOBL are synthetic training aids, and the OurAirports navigation-aid data may contain outdated records, so the simulator must not be used for real-world navigation. All results in this paper are simulator outputs; a classroom study of learning outcomes has not yet been carried out.
+
+\section{Conclusion and Future Enhancement}
+This paper presented SkyNav Sim, a browser-based avionics navigation simulator that unifies VOR/DVOR, DME, ADF, ILS, markers, a radio altimeter, an ISA air-data model, INS/GPS integration, a mode-based autopilot and an automatic journey function in one cockpit, on real worldwide airport data. Each model is stated explicitly and verified against reference values, and the full source code and tests are openly available \cite{skynavRepo}. Planned enhancements are: (i) a controlled classroom evaluation of learning outcomes; (ii) terrain data for GPWS and a terrain-aware radio altimeter; (iii) TCAS traffic and transponder modes; (iv) an FMS route editor with LNAV; and (v) a six-degree-of-freedom flight model, for example by coupling JSBSim \cite{berndt2004}.
+
+\section*{Acknowledgment}
+% EDIT: add acknowledgements (supervisor, department, laboratory) or delete this section.
+The authors thank the OurAirports and OpenStreetMap communities for their open data.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

@@ -2,7 +2,7 @@
 
 A web-based flight simulator for learning aircraft navigation systems. It is a single full-stack application built with **Nuxt 4 (Vue 3)**, **PostgreSQL** and **Prisma**.
 
-**Quick start (Docker):** `docker compose up -d --build`, then open http://localhost:3000/cockpit (it seeds itself on first start) · **Docker guide: [DOCKER.md](DOCKER.md)** · **Full setup: [SETUP.md](SETUP.md)** · **Roadmap: [docs/PLAN.md](docs/PLAN.md)**
+**Quick start (Docker):** `docker compose up -d --build`, then open http://localhost:3000/cockpit (it seeds itself on first start) · **Docker guide: [DOCKER.md](DOCKER.md)** · **Full setup: [SETUP.md](SETUP.md)** · **Roadmap: [docs/PLAN.md](docs/PLAN.md)** · **IEEE paper kit: [paper/](paper/README.md)**
 
 ## Features
 - **One-screen cockpit:**
