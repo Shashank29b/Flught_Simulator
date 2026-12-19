@@ -20,6 +20,8 @@ export function useKeyboard(): void {
     else if (k === 'f') store.cycleFlaps()
     else if (k === 'p') store.paused = !store.paused
     else if (k === 'r') store.reset()
+    else if (k === '[') store.stepTimeScale(-1)
+    else if (k === ']') store.stepTimeScale(1)
     else store.keys.add(e.key)
   }
 

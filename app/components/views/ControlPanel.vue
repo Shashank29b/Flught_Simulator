@@ -6,6 +6,7 @@ import { PRESETS } from '../../sim/presets'
 
 const store = useSimStore()
 const FLAPS = [0, 10, 20, 30] as const
+const TIME_SCALES = [1, 2, 4, 8, 16, 32, 64] as const
 const yoke = [
   { key: 'q', label: '↶ Yaw L (Q)', cls: 'col-start-1' },
   { key: 's', label: '▲ Pitch up (S)', cls: 'col-start-2' },
@@ -69,16 +70,17 @@ v-for="b in yoke" :key="b.key" :class="b.cls" class="rounded bg-slate-800 px-1 p
           <span class="w-20 text-center font-mono">{{ targetSpeed }} kt</span>
           <button class="rounded bg-slate-800 px-1.5 py-1" @click="store.changeSpeed(10)">+10</button>
         </div>
-        <div class="flex items-center gap-1" title="Simulation speed (time acceleration)">
-          <button class="rounded bg-slate-800 px-2 py-1" @click="store.stepTimeScale(-1)">−</button>
-          <span class="w-20 text-center font-mono">sim ×{{ store.timeScale }}</span>
-          <button class="rounded bg-slate-800 px-2 py-1" @click="store.stepTimeScale(1)">+</button>
-        </div>
         <button class="rounded bg-slate-800 px-2 py-1" @click="store.paused = !store.paused">{{ store.paused ? '▶ Resume' : '❚❚ Pause' }}</button>
         <button class="rounded bg-slate-800 px-2 py-1" @click="store.reset()">↺ Reset</button>
         <button class="rounded px-2 py-1" :class="store.world.autoRefuel ? 'bg-green-800' : 'bg-slate-800'" title="Refill automatically below 15 % fuel" @click="store.toggleAutoRefuel()">⛽ Auto-refuel {{ store.world.autoRefuel ? 'ON' : 'OFF' }}</button>
         <button v-if="!store.world.autoRefuel" class="rounded bg-slate-800 px-2 py-1" title="Fill the tanks to 100 %" @click="store.refuel()">⛽ Refuel now</button>
       </div>
+    </div>
+    <div data-test="sim-speed" class="flex flex-wrap items-center gap-1" title="Simulation speed (time acceleration). Works in manual flight too: take off by hand, then speed up the climb and cruise.">
+      <span class="text-slate-400">Sim speed</span>
+      <button v-for="s in TIME_SCALES" :key="s" class="rounded px-2 py-0.5 font-mono" :class="store.timeScale === s ? 'bg-sky-600' : 'bg-slate-800 hover:bg-slate-700'" @click="store.timeScale = s">×{{ s }}</button>
+      <span class="ml-1 text-[10px] text-slate-500">[ / ] keys</span>
+      <span v-if="store.timeScale >= 16 && store.world.ac.onGround" class="ml-1 text-[10px] text-amber-400">tip: take off at ×1–×4, speed up once airborne</span>
     </div>
     <div data-test="status" class="flex flex-wrap gap-3 font-mono text-[11px] text-slate-300">
       <span>IAS {{ store.world.ac.iasKt.toFixed(0) }}</span>
@@ -95,6 +97,6 @@ v-for="b in yoke" :key="b.key" :class="b.cls" class="rounded bg-slate-800 px-1 p
         TOUCHDOWN {{ store.world.lastTouchdown.result }}{{ store.world.lastTouchdown.runwayIdent ? ` ${store.world.lastTouchdown.runwayIdent}` : '' }} · {{ Math.abs(store.world.lastTouchdown.vsFpm).toFixed(0) }} fpm · {{ Math.abs(store.world.lastTouchdown.lateralM).toFixed(0) }} m {{ store.world.lastTouchdown.lateralM >= 0 ? 'R' : 'L' }}
       </span>
     </div>
-    <p class="text-[11px] text-slate-500">Keyboard: W/S stick forward/back (nose down/up) · A/D roll · Q/E yaw (rudder, steers on the ground) · ↑/↓ or +/− throttle · G gear · F flaps · P pause · R reset. Rotate speed depends on the aircraft. Any W/S/A/D/Q/E input disengages the journey autopilot.</p>
+    <p class="text-[11px] text-slate-500">Keyboard: W/S stick forward/back (nose down/up) · A/D roll · Q/E yaw (rudder, steers on the ground) · ↑/↓ or +/− throttle · G gear · F flaps · [ / ] sim speed · P pause · R reset. Rotate speed depends on the aircraft. Any W/S/A/D/Q/E input disengages the journey autopilot.</p>
   </div>
 </template>
