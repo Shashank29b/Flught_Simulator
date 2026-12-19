@@ -22,7 +22,7 @@ def save(fig, name):
 
 # ---------- Fig. 1: system architecture
 def architecture():
-    fig, ax = plt.subplots(figsize=(DBL, 2.75)); ax.set_xlim(0, 100); ax.set_ylim(0, 44); ax.axis("off")
+    fig, ax = plt.subplots(figsize=(DBL, 2.75)); ax.set_xlim(0, 104); ax.set_ylim(0, 46.5); ax.axis("off")
     def box(x, y, w, h, title, lines, fc):
         ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1.0", fc=fc, ec="black", lw=0.7))
         ax.text(x + w / 2, y + h - 1.6, title, ha="center", va="top", fontsize=6.8, weight="bold")
@@ -30,20 +30,24 @@ def architecture():
     def arrow(x1, y1, x2, y2, label="", both=False, dy=1.2):
         ax.add_patch(FancyArrowPatch((x1, y1), (x2, y2), arrowstyle="<|-|>" if both else "-|>", mutation_scale=7, lw=0.7, color="k"))
         if label: ax.text((x1 + x2) / 2, (y1 + y2) / 2 + dy, label, ha="center", fontsize=5.6, style="italic")
-    ax.add_patch(FancyBboxPatch((0.4, 0.4), 62, 43.2, boxstyle="round,pad=0.2", fc="none", ec="0.45", lw=0.7, ls="--"))
-    ax.text(1.6, 42.6, "Browser (Vue 3 / Nuxt client), simulation loop at 60 Hz", fontsize=6.5, weight="bold", va="top")
-    W, H = 18.5, 15
-    box(1.6, 22.5, W, H, "Inputs", ["keyboard and", "on-screen controls", "MCP, radios, presets"], "#e8f0fe")
-    box(22.2, 22.5, W, H, "Simulation engine", ["point-mass model", "ISA air data", "wind, frame re-centring"], "#fde8e8")
-    box(42.8, 22.5, W, H, "Nav receivers", ["VOR/DVOR, DME, ADF", "ILS LOC/GS, markers", "INS, GPS, blend"], "#e6f4ea")
-    box(1.6, 2, W, H + 2, "World state", ["aircraft state", "stations, runways", "(local NM frame)", "objective"], "#f1f3f4")
-    box(22.2, 2, W, H + 2, "Guidance", ["MCP autopilot modes", "journey auto-flight", "touchdown judge"], "#fff4e5")
-    box(42.8, 2, W, H + 2, "Displays", ["six-pack, HSI, RMI", "PFD and ND", "OSM moving map", "recorder (5 Hz)"], "#f3e8fd")
-    arrow(20.1, 30, 22.2, 30); arrow(40.7, 30, 42.8, 30); arrow(52, 22.5, 52, 19)
-    arrow(31.4, 19, 31.4, 22.5); arrow(20.1, 10.5, 22.2, 10.5, both=True); arrow(40.7, 10.5, 42.8, 10.5)
-    box(67, 23, 31.5, 15, "Server (Nuxt Nitro API)", ["sessions (sealed cookie, bcrypt)", "airport/station search and bbox", "scenarios, flights, samples", "scoring, Zod validation"], "#e8f0fe")
-    box(67, 2, 31.5, 17, "PostgreSQL 17 + Prisma", ["48 082 airports", "28 708 runway ends", "13 831 nav aids (OurAirports)", "users, flights, samples, scores"], "#e6f4ea")
-    arrow(62.4, 30.5, 67, 30.5, "REST/JSON", True, 1.6); arrow(82.75, 23, 82.75, 19, "", True)
+    ax.add_patch(FancyBboxPatch((0.4, 0.4), 65.8, 45.7, boxstyle="round,pad=0.2", fc="none", ec="0.45", lw=0.7, ls="--"))
+    ax.text(1.6, 45.3, "Browser (Vue 3 / Nuxt client), simulation loop at 60 Hz", fontsize=6.5, weight="bold", va="top")
+    W, H = 18.2, 15; X1, X2, X3 = 1.6, 24.3, 47.0  # 4.5-unit gaps leave room for double-headed arrows
+    box(X1, 24.5, W, H, "Inputs", ["keyboard and", "on-screen controls", "MCP, radios, presets"], "#e8f0fe")
+    box(X2, 24.5, W, H, "Simulation engine", ["point-mass model", "ISA air data", "wind, frame re-centring"], "#fde8e8")
+    box(X3, 24.5, W, H, "Nav receivers", ["VOR/DVOR, DME, ADF", "ILS LOC/GS, markers", "INS, GPS, blend"], "#e6f4ea")
+    box(X1, 2, W, H + 2, "World state", ["aircraft state", "stations, runways", "(local NM frame)", "objective"], "#f1f3f4")
+    box(X2, 2, W, H + 2, "Guidance", ["MCP autopilot modes", "journey auto-flight", "touchdown judge"], "#fff4e5")
+    box(X3, 2, W, H + 2, "Displays", ["six-pack, HSI, RMI", "PFD and ND", "OSM moving map", "recorder (5 Hz)"], "#f3e8fd")
+    g = 0.45  # keep arrow tips clear of the rounded box padding
+    arrow(X1 + W + g, 32, X2 - g, 32); arrow(X2 + W + g, 32, X3 - g, 32); arrow(X3 + W / 2, 24.0, X3 + W / 2, 19.6)
+    arrow(X2 + W / 2, 19.6, X2 + W / 2, 24.0); arrow(X1 + W + g, 10.5, X2 - g, 10.5, both=True); arrow(X2 + W + g, 10.5, X3 - g, 10.5)
+    SX, SW = 73.2, 30.0
+    box(SX, 24.5, SW, 15, "Server (Nuxt Nitro API)", ["sessions (sealed cookie, bcrypt)", "airport/station search and bbox", "scenarios, flights, samples", "scoring, Zod validation"], "#e8f0fe")
+    box(SX, 2, SW, 17, "PostgreSQL 17 + Prisma", ["48 082 airports", "28 708 runway ends", "13 831 nav aids (OurAirports)", "users, flights, samples, scores"], "#e6f4ea")
+    arrow(66.7, 32, SX - 0.6, 32, "", True)
+    ax.text((66.7 + SX - 0.6) / 2, 33.1, "REST\nJSON", ha="center", va="bottom", fontsize=5.6, style="italic", linespacing=1.1)
+    arrow(SX + SW / 2, 24.0, SX + SW / 2, 19.6, "", True)
     save(fig, "fig01_architecture")
 
 # ---------- Fig. 2: cockpit screenshot

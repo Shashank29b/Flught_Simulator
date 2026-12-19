@@ -36,8 +36,8 @@ const hold = (k: string, d: boolean) => store.holdKey(k, d)
       <span class="ml-2 self-center text-slate-400">Start at:</span>
       <button v-for="p in PRESETS" :key="p.id" class="rounded bg-slate-800 px-2 py-1 hover:bg-slate-700" @click="store.applyPreset(p)">{{ p.label }}</button>
     </div>
-    <div class="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-      <div class="grid w-72 grid-cols-[1fr_1fr_1fr_auto] gap-1 select-none">
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="grid w-72 shrink-0 grid-cols-[1fr_1fr_1fr_auto] gap-1 select-none">
         <button
 v-for="b in yoke" :key="b.key" :class="b.cls" class="rounded bg-slate-800 px-1 py-2 active:bg-sky-700"
           @pointerdown.prevent="hold(b.key, true)" @pointerup="hold(b.key, false)" @pointerleave="hold(b.key, false)" @pointercancel="hold(b.key, false)">{{ b.label }}</button>
@@ -50,20 +50,20 @@ v-for="b in yoke" :key="b.key" :class="b.cls" class="rounded bg-slate-800 px-1 p
           <span class="text-[10px] text-slate-500">stick · rudder</span>
         </div>
       </div>
-      <div class="space-y-1">
+      <div class="min-w-[15rem] flex-1 space-y-1">
         <label class="flex items-center gap-2">
           <span class="w-16 text-slate-400">Throttle</span>
           <input type="range" min="0" max="100" :value="Math.round(store.world.ac.throttle * 100)" class="flex-1 accent-sky-500" @input="store.setThrottle(Number(($event.target as HTMLInputElement).value) / 100)">
           <span class="w-10 text-right font-mono">{{ (store.world.ac.throttle * 100).toFixed(0) }}%</span>
         </label>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="w-16 text-slate-400">Flaps</span>
           <button v-for="f in FLAPS" :key="f" class="rounded px-2 py-0.5" :class="store.world.ac.flapsDeg === f ? 'bg-sky-700' : 'bg-slate-800'" @click="store.setFlaps(f)">{{ f }}</button>
           <span class="ml-3 text-slate-400">Gear</span>
           <button class="rounded px-2 py-0.5" :class="store.world.ac.gearDown ? 'bg-green-800' : 'bg-slate-800'" @click="store.toggleGear()">{{ store.world.ac.gearDown ? 'DOWN ●●●' : 'UP' }}</button>
         </div>
       </div>
-      <div class="flex flex-col gap-1">
+      <div class="flex shrink-0 flex-col gap-1">
         <div class="flex items-center gap-1" title="Aircraft speed: target airspeed (journey: cruise speed)">
           <button class="rounded bg-slate-800 px-1.5 py-1" @click="store.changeSpeed(-10)">−10</button>
           <span class="w-20 text-center font-mono">{{ targetSpeed }} kt</span>

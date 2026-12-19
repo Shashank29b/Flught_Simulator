@@ -75,13 +75,6 @@ where the world state $W$ holds the aircraft state, the radios, the stations, th
 \label{fig:arch}
 \end{figure*}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.88\textwidth]{fig02_cockpit_ui.png}
-\caption{Cockpit view during an automatic journey from Bengaluru (VOBL) to Chennai (VOMM): journey phase bar, OSM moving map with layer legend, HSI, CDI, RMI, ADF, marker lights and radio altimeter, MCP autopilot, NAV/ADF radios, ISA air-data panel, INS/GPS panel and flight controls.}
-\label{fig:ui}
-\end{figure*}
-
 \section{Mathematical Models}\label{sec:models}
 
 \subsection{Reference Frame}
@@ -278,6 +271,16 @@ Fig.~\ref{fig:journey} shows an automatic flight with the jet profile from VOBL 
 \includegraphics[width=\textwidth]{fig09_journey.pdf}
 \caption{Automatic journey from Bengaluru (VOBL 09L) to Paris (LFPG 08L): (a) ground track; (b) altitude, true and indicated airspeed; (c) vertical and (d) lateral profiles of the final approach.}
 \label{fig:journey}
+\end{figure*}
+
+\subsection{Integrated Cockpit Demonstration}
+Fig.~\ref{fig:ui} shows the single cockpit view during an automatic journey from Bengaluru (VOBL) to Chennai (VOMM). All receivers, the autopilot and the moving map run from the same world state, so a student sees the needle of the HSI, the RMI bearing, the DME distance and the aircraft symbol on the map move together while the journey guidance flies the aircraft. Every panel can be triple-tapped to show a short explanation of the instrument.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig02_cockpit_ui.png}
+\caption{Cockpit view during an automatic journey from Bengaluru (VOBL) to Chennai (VOMM): journey phase bar, OSM moving map with layer legend, HSI, CDI, RMI, ADF, marker lights and radio altimeter, MCP autopilot, NAV/ADF radios, ISA air-data panel, INS/GPS panel and flight controls.}
+\label{fig:ui}
 \end{figure*}
 
 \subsection{Inertial Drift and Integration}
